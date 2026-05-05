@@ -1,0 +1,186 @@
+import pygame
+import random
+import sys
+import time
+
+pygame.init()
+
+# ---------------- 화면 ----------------
+WIDTH, HEIGHT = 600, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Memory Game")
+
+# ---------------- 색 ----------------
+DARK = {
+    "red": (155, 0, 0),
+    "blue": (0, 0, 155),
+    "green": (0, 155, 0),
+    "yellow": (155, 155, 0)
+}
+
+BRIGHT = {
+    "red": (255, 0, 0),
+    "blue": (0, 0, 255),
+    "green": (0, 255, 0),
+    "yellow": (255, 255, 0)
+}
+
+# ---------------- 버튼 ----------------
+buttons = {
+    "red": pygame.Rect(0, 0, 300, 300),
+    "blue": pygame.Rect(300, 0, 300, 300),
+    "green": pygame.Rect(0, 300, 300, 300),
+    "yellow": pygame.Rect(300, 300, 300, 300)
+}
+
+start_button = pygame.Rect(200, 450, 200, 70)
+
+# ---------------- 상태 ----------------
+pattern = []
+user_input = []
+level = 1
+high_score = 0
+
+game_state = "waiting"
+count_number = 3
+
+# ---------------- 텍스트 ----------------
+def draw_text(text, size, x, y):
+    font = pygame.font.SysFont(None, size)
+    img = font.render(text, True, (255,255,255))
+    rect = img.get_rect(center=(x,y))
+    screen.blit(img, rect)
+
+# ---------------- 버튼 그리기 ----------------
+def draw_buttons(highlight=None):
+    for color, rect in buttons.items():
+        if color == highlight:
+            pygame.draw.rect(screen, BRIGHT[color], rect)
+        else:
+            pygame.draw.rect(screen, DARK[color], rect)
+
+# ---------------- START 버튼 ----------------
+def draw_start():
+    pygame.draw.rect(screen, (200,200,200), start_button)
+    draw_text("START", 40, WIDTH//2, 485)
+
+# ---------------- 색 추가 ----------------
+def add_color():
+    pattern.append(random.choice(list(buttons.keys())))
+
+# ---------------- 버튼 깜빡임 (핵심 수정) ----------------
+def flash(color):
+    screen.fill((0,0,0))
+    draw_buttons(color)
+    pygame.display.update()
+    time.sleep(0.15)
+
+    screen.fill((0,0,0))
+    draw_buttons()
+    pygame.display.update()
+
+# ---------------- 패턴 보여주기 ----------------
+def show_pattern():
+    global game_state
+
+    speed = max(0.2, 0.5 - (level * 0.03))
+
+    for color in pattern:
+        screen.fill((0,0,0))
+        draw_buttons(color)
+        draw_text(f"Level: {level}", 30, WIDTH//2, 30)
+        pygame.display.update()
+        time.sleep(speed)
+
+        screen.fill((0,0,0))
+        draw_buttons()
+        draw_text(f"Level: {level}", 30, WIDTH//2, 30)
+        pygame.display.update()
+        time.sleep(speed / 2)
+
+    game_state = "input"
+
+# ---------------- 입력 체크 ----------------
+def check_input():
+    for i in range(len(user_input)):
+        if user_input[i] != pattern[i]:
+            return False
+    return True
+
+# ---------------- 게임 시작 ----------------
+def start_game():
+    global pattern, user_input, level, game_state
+
+    pattern = []
+    user_input = []
+    level = 1
+
+    add_color()
+    game_state = "countdown"
+
+# ---------------- 메인 루프 ----------------
+clock = pygame.time.Clock()
+
+while True:
+    screen.fill((0,0,0))
+
+    # ---------------- 화면 ----------------
+    if game_state == "waiting":
+        draw_text("MEMORY GAME", 50, WIDTH//2, 200)
+        draw_text(f"Best: {high_score}", 30, WIDTH//2, 280)
+        draw_start()
+
+    elif game_state == "countdown":
+        draw_text(str(count_number), 100, WIDTH//2, HEIGHT//2)
+        pygame.display.update()
+        time.sleep(1)
+
+        count_number -= 1
+
+        if count_number == 0:
+            count_number = 3
+            game_state = "showing"
+
+    elif game_state == "showing":
+        show_pattern()
+
+    elif game_state == "input":
+        draw_buttons()
+        draw_text(f"Level: {level}", 30, WIDTH//2, 30)
+
+    pygame.display.update()
+
+    # ---------------- 이벤트 ----------------
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            pos = pygame.mouse.get_pos()
+
+            # START
+            if game_state == "waiting":
+                if start_button.collidepoint(pos):
+                    start_game()
+
+            # 게임 입력
+            elif game_state == "input":
+                for color, rect in buttons.items():
+                    if rect.collidepoint(pos):
+                        user_input.append(color)
+
+                        flash(color)   # 👈 버튼만 깜빡임 (레벨 영향 없음)
+
+                        if not check_input():
+                            if level > high_score:
+                                high_score = level
+                            game_state = "waiting"
+
+                        elif len(user_input) == len(pattern):
+                            level += 1
+                            user_input = []
+                            add_color()
+                            game_state = "showing"
+
+    clock.tick(60)
